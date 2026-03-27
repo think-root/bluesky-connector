@@ -128,8 +128,9 @@ func FetchImage(url string) ([]byte, string, error) {
 		return nil, "", fmt.Errorf("HTTP error: %d", resp.StatusCode)
 	}
 
-	// Limit image size to 1MB
-	limitedReader := io.LimitReader(resp.Body, 1024*1024)
+	// Read image up to 10MB to allow for compression later
+	// Bluesky limit is 1MB, but we want to fetch it fully first
+	limitedReader := io.LimitReader(resp.Body, 10*1024*1024)
 	data, err := io.ReadAll(limitedReader)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to read image: %w", err)

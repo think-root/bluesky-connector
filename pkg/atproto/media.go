@@ -4,6 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"image"
+	_ "image/gif"
+	"image/jpeg"
+	_ "image/png"
 	"io"
 	"net/http"
 
@@ -12,7 +16,43 @@ import (
 
 const (
 	BlobUploadEndpoint = "/xrpc/com.atproto.repo.uploadBlob"
+	MaxBlobSize        = 1000000 // 1MB Bluesky limit
 )
+
+// CompressImage ensures the image is under MaxBlobSize by converting to JPEG and reducing quality
+func CompressImage(data []byte, mimeType string) ([]byte, string, error) {
+	if len(data) <= MaxBlobSize {
+		return data, mimeType, nil
+	}
+
+	fmt.Printf("DEBUG: Image size %d exceeds limit %d, compressing...\n", len(data), MaxBlobSize)
+
+	// Decode image (supports PNG, JPEG, GIF because of the blank imports)
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		fmt.Printf("DEBUG: Failed to decode image for compression: %v\n", err)
+		return data, mimeType, nil
+	}
+
+	// Try with decreasing quality until it fits
+	qualities := []int{80, 60, 40, 20}
+	for _, q := range qualities {
+		var buf bytes.Buffer
+		err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: q})
+		if err != nil {
+			return nil, "", fmt.Errorf("failed to encode jpeg: %w", err)
+		}
+
+		if buf.Len() <= MaxBlobSize {
+			fmt.Printf("DEBUG: Successfully compressed to %d bytes with quality %d\n", buf.Len(), q)
+			return buf.Bytes(), "image/jpeg", nil
+		}
+	}
+
+	// If still too large, return whatever we have but warned
+	fmt.Printf("DEBUG: Still over limit after compression (%d bytes)\n", len(data))
+	return data, mimeType, nil
+}
 
 type MediaManager struct {
 	baseURL        string
@@ -35,6 +75,15 @@ func NewMediaManager(baseURL string, sessionManager *SessionManager) *MediaManag
 func (mm *MediaManager) UploadBlob(data []byte, mimeType string) (*models.BlobRef, error) {
 	if !mm.sessionManager.IsAuthenticated() {
 		return nil, fmt.Errorf("not authenticated")
+	}
+
+	// Automatically compress if it's an image and exceeds limit
+	if len(data) > MaxBlobSize {
+		compressedData, compressedMime, err := CompressImage(data, mimeType)
+		if err == nil {
+			data = compressedData
+			mimeType = compressedMime
+		}
 	}
 
 	fmt.Printf("DEBUG: Starting blob upload with token: %s...\n", mm.sessionManager.GetAccessToken()[:20])
