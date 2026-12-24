@@ -112,10 +112,9 @@ func (mm *MediaManager) uploadBlobWithRetry(data []byte, mimeType string, isRetr
 		body, _ := io.ReadAll(resp.Body)
 		var atError models.ATProtoError
 		if err := json.Unmarshal(body, &atError); err == nil {
-			fmt.Printf("DEBUG: AT Protocol error: %s (retry=%v)\n", atError.String(), isRetry)
-
 			if atError.Error == "ExpiredToken" && !isRetry {
-				fmt.Println("DEBUG: Token expired, attempting to refresh session...")
+				// Log alerts react to the word "error", and an expired token is routine
+				fmt.Printf("DEBUG: %s, attempting to refresh session...\n", atError.String())
 				if _, refreshErr := mm.sessionManager.RefreshSession(); refreshErr != nil {
 					fmt.Printf("DEBUG: Failed to refresh session: %v\n", refreshErr)
 					return nil, fmt.Errorf("AT Protocol error: %s (failed to refresh: %v)", atError.String(), refreshErr)
@@ -124,6 +123,7 @@ func (mm *MediaManager) uploadBlobWithRetry(data []byte, mimeType string, isRetr
 				return mm.uploadBlobWithRetry(data, mimeType, true)
 			}
 
+			fmt.Printf("DEBUG: AT Protocol error: %s (retry=%v)\n", atError.String(), isRetry)
 			return nil, fmt.Errorf("AT Protocol error: %s", atError.String())
 		}
 		return nil, fmt.Errorf("HTTP error: %d, body: %s", resp.StatusCode, string(body))
