@@ -4,13 +4,13 @@ This project is part of the [content-maestro](https://github.com/think-root/cont
 
 ## Description
 
-A Go-based HTTP API server that integrates with the Bluesky AT Protocol. It exposes REST endpoints for creating posts or threaded replies, optionally attaching media and URLs. API key middleware secures every request, and structured logging provides visibility into request flow.
+A Go-based HTTP API server that integrates with the Bluesky AT Protocol. It exposes REST endpoints for creating posts or threaded replies, optionally attaching media and URLs. API key middleware secures the post-creation endpoints, and structured logging provides visibility into request flow.
 
 ## Prerequisites
 
 Before running the service, make sure you have:
 
-- [Go](https://go.dev/dl/) 1.21+
+- [Go](https://go.dev/dl/) 1.24.4+
 - A Bluesky handle (e.g., `username.bsky.social`)
 - A Bluesky App Password generated in Bluesky settings
 - A strong `SERVER_API_KEY` that clients must send via headers
@@ -73,9 +73,11 @@ All post-creation endpoints require the `X-API-Key` header containing your `SERV
 
 ```json
 {
-  "detail": "Invalid or missing API key"
+  "error": "Missing API key"
 }
 ```
+
+A wrong key returns `"Invalid API key"`.
 
 ---
 
@@ -93,8 +95,9 @@ curl -X GET http://localhost:8080/bluesky/api/health
 
 ```json
 {
-  "status": "ok",
-  "timestamp": "2024-01-01T12:00:00Z"
+  "status": "healthy",
+  "timestamp": "2024-01-01T12:00:00Z",
+  "service": "bluesky-connector"
 }
 ```
 
@@ -103,6 +106,9 @@ curl -X GET http://localhost:8080/bluesky/api/health
 ### POST `/bluesky/api/posts/create`
 
 Creates a Bluesky post (or thread if the text exceeds the configured limit), with optional media and URL reply.
+
+> [!NOTE]
+> The hashtags `#GitHub #OpenSource` are added to the end of every text, including the test post.
 
 #### Request
 
@@ -159,36 +165,19 @@ curl -X POST "http://localhost:8080/bluesky/api/posts/create" \
   "posts": [
     {
       "uri": "at://did:plc:example/app.bsky.feed.post/3knx123",
-      "cid": "bafyreigexample",
-      "text": "Hello, Bluesky!"
+      "cid": "bafyreigexample"
     }
   ]
 }
 ```
 
-**Threaded response:**
-
-```json
-{
-  "posts": [
-    {
-      "text": "🧵 0/2 First part of a long update..."
-    },
-    {
-      "text": "🧵 1/2 Second part..."
-    },
-    {
-      "text": "🧵 2/2 Final thoughts..."
-    }
-  ]
-}
-```
+A thread returns one item per post, in the order of publication. The URL reply, if any, is the last one.
 
 **Error:**
 
 ```json
 {
-  "error": "Invalid payload"
+  "error": "Text field is required"
 }
 ```
 
@@ -196,7 +185,7 @@ curl -X POST "http://localhost:8080/bluesky/api/posts/create" \
 
 ### POST `/bluesky/api/test/posts/create`
 
-Publishes a fixed text post (`"test"`) to verify authentication and connectivity.
+Publishes a fixed text post (`"Test post from Bluesky Connector"`) to verify authentication and connectivity.
 
 #### Request
 
@@ -211,7 +200,8 @@ curl -X POST "http://localhost:8080/bluesky/api/test/posts/create" \
 {
   "posts": [
     {
-      "text": "test"
+      "uri": "at://did:plc:example/app.bsky.feed.post/3knx123",
+      "cid": "bafyreigexample"
     }
   ]
 }
@@ -221,7 +211,7 @@ curl -X POST "http://localhost:8080/bluesky/api/test/posts/create" \
 
 ### Thread Behavior
 
-When the supplied text exceeds the maximum length (default `265` characters):
+When the text with the added hashtags exceeds `295` bytes (about 150–160 characters for Cyrillic text):
 
 1. The content is split at word boundaries into multiple posts.
 2. Each post is prefixed with thread counters (e.g., `🧵 0/3`).
