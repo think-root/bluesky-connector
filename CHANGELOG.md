@@ -1,3 +1,10 @@
+# [1.1.0](https://github.com/think-root/bluesky-connector/compare/v1.0.0...v1.1.0) (2026-12-24)
+
+
+### Features
+
+* show the version in the logs and in the health check ([c883986](https://github.com/think-root/bluesky-connector/commit/c883986e70a2941b4fabe6d8a9321cc83e48fd4e))
+
 # 1.0.0 (2026-12-24)
 
 
