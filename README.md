@@ -97,7 +97,8 @@ curl -X GET http://localhost:8080/bluesky/api/health
 {
   "status": "healthy",
   "timestamp": "2024-01-01T12:00:00Z",
-  "service": "bluesky-connector"
+  "service": "bluesky-connector",
+  "version": "v1.0.0"
 }
 ```
 

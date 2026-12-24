@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/think-root/bluesky-connector/internal/client"
+	"github.com/think-root/bluesky-connector/internal/config"
 	"github.com/think-root/bluesky-connector/internal/logger"
 )
 
@@ -96,6 +97,7 @@ func (h *PostHandler) HealthCheck(c *gin.Context) {
 		"status":    "healthy",
 		"timestamp": time.Now().UTC().Format(time.RFC3339),
 		"service":   "bluesky-connector",
+		"version":   config.Version,
 	})
 }
 

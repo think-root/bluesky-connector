@@ -78,7 +78,7 @@ func main() {
 
 	// Start server in a goroutine
 	go func() {
-		logger.Infof("Starting Bluesky Connector server on port %d", cfg.Server.Port)
+		logger.Infof("Starting Bluesky Connector server %s on port %d", config.Version, cfg.Server.Port)
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			logger.Fatalf("Failed to start server: %v", err)
 		}
