@@ -6,6 +6,7 @@ services:
       context: .
       args:
         SERVER_PORT: ${SERVER_PORT}
+        APP_VERSION: ${APP_VERSION:-dev}
       tags:
         - "bluesky-connector:latest"
     image: bluesky-connector:latest

@@ -15,6 +15,9 @@ var (
 	ErrMissingServerAPIKey       = errors.New("SERVER_API_KEY is required")
 )
 
+// Version is set at build time
+var Version = "dev"
+
 type Config struct {
 	Bluesky BlueSkyConfig
 	Server  ServerConfig

@@ -17,7 +17,8 @@ RUN go mod download
 COPY . .
 
 # Build the application
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o bluesky-connector cmd/server/main.go
+ARG APP_VERSION=dev
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -ldflags="-X 'github.com/think-root/bluesky-connector/internal/config.Version=${APP_VERSION}'" -o bluesky-connector cmd/server/main.go
 
 # Final stage
 FROM alpine:latest
