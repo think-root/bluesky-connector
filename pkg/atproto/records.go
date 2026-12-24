@@ -106,11 +106,10 @@ func (rm *RecordManager) createPostWithRetry(repo, text string, reply *models.Re
 	if resp.StatusCode != http.StatusOK {
 		var atError models.ATProtoError
 		if err := json.NewDecoder(resp.Body).Decode(&atError); err == nil {
-			fmt.Printf("DEBUG: AT Protocol error: %s (retry=%v)\n", atError.String(), isRetry)
-
 			// If token expired and this is not a retry, attempt to refresh and retry
 			if atError.Error == "ExpiredToken" && !isRetry {
-				fmt.Println("DEBUG: Token expired, attempting to refresh session...")
+				// Log alerts react to the word "error", and an expired token is routine
+				fmt.Printf("DEBUG: %s, attempting to refresh session...\n", atError.String())
 				if _, refreshErr := rm.sessionManager.RefreshSession(); refreshErr != nil {
 					fmt.Printf("DEBUG: Failed to refresh session: %v\n", refreshErr)
 					return nil, fmt.Errorf("AT Protocol error: %s (failed to refresh: %v)", atError.String(), refreshErr)
@@ -121,11 +120,12 @@ func (rm *RecordManager) createPostWithRetry(repo, text string, reply *models.Re
 
 			// Retry on UpstreamFailure
 			if atError.Error == "UpstreamFailure" && !isRetry {
-				fmt.Println("DEBUG: UpstreamFailure detected, waiting 1s and retrying...")
+				fmt.Printf("DEBUG: %s. Retrying in 1s...\n", atError.String())
 				time.Sleep(1 * time.Second)
 				return rm.createPostWithRetry(repo, text, reply, embed, true)
 			}
 
+			fmt.Printf("DEBUG: AT Protocol error: %s (retry=%v)\n", atError.String(), isRetry)
 			return nil, fmt.Errorf("AT Protocol error: %s", atError.String())
 		}
 		return nil, fmt.Errorf("HTTP error: %d", resp.StatusCode)
