@@ -43,3 +43,7 @@ Thumbs.db
 /dist/
 bluesky-connector
 .env.prod
+
+# Release tooling
+node_modules/
+package-lock.json
