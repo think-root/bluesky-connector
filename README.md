@@ -211,7 +211,7 @@ curl -X POST "http://localhost:8080/bluesky/api/test/posts/create" \
 
 ### Thread Behavior
 
-When the text with the added hashtags exceeds `295` bytes (about 150–160 characters for Cyrillic text):
+When the text with the added hashtags exceeds `300` characters:
 
 1. The content is split at word boundaries into multiple posts.
 2. Each post is prefixed with thread counters (e.g., `🧵 0/3`).

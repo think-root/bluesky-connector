@@ -1,7 +1,10 @@
 package client
 
 import (
+	"fmt"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -31,7 +34,7 @@ func TestSplitTextIntoParts(t *testing.T) {
 		},
 		{
 			name:     "Long text with spaces",
-			input:    "This is a very long text that should be split into multiple parts because it exceeds the maximum post length limit. " + string(make([]byte, MaxPostLength)),
+			input:    "This is a very long text that should be split into multiple parts because it exceeds the maximum post length limit. " + string(make([]byte, MaxPostLength-threadCounterReserve)),
 			expected: 2,
 		},
 	}
@@ -62,4 +65,32 @@ func TestMinMax(t *testing.T) {
 	assert.Equal(t, 5, min(10, 5))
 	assert.Equal(t, 10, max(5, 10))
 	assert.Equal(t, 10, max(10, 5))
+}
+
+func TestSplitCountsCharactersNotBytes(t *testing.T) {
+	text := strings.TrimSpace(strings.Repeat("слово ", 49)) // 293 characters, 538 bytes
+	assert.Equal(t, []string{text}, (&BlueSkyClient{}).splitTextIntoParts(text))
+}
+
+func TestThreadPostsFitTheLimitAndKeepTheText(t *testing.T) {
+	for name, word := range map[string]string{"english": "word ", "ukrainian": "слово ", "emoji": "🎉🎉 ", "no spaces": "ї"} {
+		t.Run(name, func(t *testing.T) {
+			for n := MaxPostLength - 5; n <= 3500; n++ {
+				text := strings.TrimSpace(string([]rune(strings.Repeat(word, n))[:n]))
+				parts := (&BlueSkyClient{}).splitTextIntoParts(text)
+				for i, part := range parts {
+					post := part
+					if len(parts) > 1 {
+						post = fmt.Sprintf("🧵 %d/%d %s", i, len(parts)-1, part)
+					}
+					if l := utf8.RuneCountInString(post); l > 300 || part == "" || !utf8.ValidString(part) {
+						t.Fatalf("text of %d characters: post %d has %d characters", n, i, l)
+					}
+				}
+				if strings.Join(strings.Fields(strings.Join(parts, "")), "") != strings.Join(strings.Fields(text), "") {
+					t.Fatalf("text of %d characters: the parts do not add up to the text", n)
+				}
+			}
+		})
+	}
 }

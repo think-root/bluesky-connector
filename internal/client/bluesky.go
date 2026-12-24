@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/think-root/bluesky-connector/internal/config"
 	"github.com/think-root/bluesky-connector/internal/logger"
@@ -13,8 +14,13 @@ import (
 )
 
 const (
-	MaxPostLength = 295
-	DelayBetweenPosts = 2 * time.Second
+	// MaxPostLength is the Bluesky limit. Bluesky counts graphemes and this code counts
+	// runes: a text never has fewer runes than graphemes, so the limit is not exceeded.
+	MaxPostLength = 300
+	// threadCounterReserve leaves room for the counter that every post of a thread
+	// starts with, up to "🧵 99/99 "
+	threadCounterReserve = 8
+	DelayBetweenPosts    = 2 * time.Second
 )
 
 type BlueSkyClient struct {
@@ -54,44 +60,50 @@ func (c *BlueSkyClient) Authenticate() error {
 	return nil
 }
 
+// splitTextIntoParts returns the text as is when it fits into one post. Otherwise it
+// splits it into parts of similar length, at a space where possible.
 func (c *BlueSkyClient) splitTextIntoParts(text string) []string {
-	if len(text) <= MaxPostLength {
+	remaining := []rune(text)
+	if len(remaining) <= MaxPostLength {
 		return []string{text}
 	}
 
-	totalParts := int(math.Ceil(float64(len(text)) / float64(MaxPostLength)))
-	targetLength := int(math.Ceil(float64(len(text)) / float64(totalParts)))
-	
+	const maxPart = MaxPostLength - threadCounterReserve
+	totalParts := int(math.Ceil(float64(len(remaining)) / float64(maxPart)))
+	targetLength := int(math.Ceil(float64(len(remaining)) / float64(totalParts)))
+
 	var parts []string
-	remaining := text
-
-	for len(remaining) > 0 {
-		if len(remaining) <= MaxPostLength {
-			parts = append(parts, remaining)
-			break
-		}
-
-		// Find a good split point near the target length
-		start := max(targetLength-20, 0)
-		end := min(targetLength+20, len(remaining))
-		
-		splitIndex := strings.LastIndex(remaining[start:end], " ")
+	for len(remaining) > maxPart {
+		// A space near the target length keeps the parts even, any earlier space is the
+		// second choice, and a text without spaces is cut at the limit
+		splitIndex := lastSpace(remaining, max(targetLength-20, 1), min(targetLength+20, maxPart))
 		if splitIndex == -1 {
-			// If no space found, look for any space before MaxPostLength
-			splitIndex = strings.LastIndex(remaining[:MaxPostLength], " ")
-			if splitIndex == -1 {
-				// Force split at MaxPostLength
-				splitIndex = MaxPostLength
-			}
-		} else {
-			splitIndex += start
+			splitIndex = lastSpace(remaining, 1, maxPart)
+		}
+		if splitIndex == -1 {
+			splitIndex = maxPart
 		}
 
-		parts = append(parts, strings.TrimSpace(remaining[:splitIndex]))
-		remaining = strings.TrimSpace(remaining[splitIndex:])
+		if part := strings.TrimSpace(string(remaining[:splitIndex])); part != "" {
+			parts = append(parts, part)
+		}
+		remaining = []rune(strings.TrimSpace(string(remaining[splitIndex:])))
+	}
+	if len(remaining) > 0 {
+		parts = append(parts, string(remaining))
 	}
 
 	return parts
+}
+
+// lastSpace returns the index of the last space in text[from:to+1], or -1
+func lastSpace(text []rune, from, to int) int {
+	for i := min(to, len(text)-1); i >= from; i-- {
+		if unicode.IsSpace(text[i]) {
+			return i
+		}
+	}
+	return -1
 }
 
 func (c *BlueSkyClient) PostWithMedia(text, url string, imageData []byte) (*models.CreatePostResponse, error) {
